@@ -5,6 +5,7 @@ local strridx = vim.fn.strridx
 local mceil = math.ceil
 local mmax = math.max
 local mmin = math.min
+local buf_get_lines = vim.api.nvim_buf_get_lines
 
 local fltuiinputns = vim.api.nvim_create_namespace('fltui.input')
 
@@ -161,21 +162,25 @@ function M.input(opts, on_confirm)
 
     local promptwin
     local auwinenterid
-    local promptbuf = ui.create_prompt_buf('input', opts, function(text)
-        vim.api.nvim_del_autocmd(auwinenterid)
-        debounce(function()
-            if not vim.startswith(vim.api.nvim_get_mode().mode, 'n') then
-                vim.cmd.stopinsert()
-            end
-            vim.api.nvim_win_close(promptwin, true)
-            vim.schedule(function()
-                if text and text ~= '' then
-                    hstate:add(text)
+    local promptbuf = ui.create_prompt_buf(
+        'input',
+        { prompt = opts.prompt },
+        function(text)
+            vim.api.nvim_del_autocmd(auwinenterid)
+            debounce(function()
+                if not vim.startswith(vim.api.nvim_get_mode().mode, 'n') then
+                    vim.cmd.stopinsert()
                 end
-                on_confirm(text)
+                vim.api.nvim_win_close(promptwin, true)
+                vim.schedule(function()
+                    if text and text ~= '' then
+                        hstate:add(text)
+                    end
+                    on_confirm(text)
+                end)
             end)
-        end)
-    end)
+        end
+    )
     local promptcells = vim.fn.strwidth(opts.prompt)
 
     vim.api.nvim_create_autocmd('TextChangedI', {
@@ -204,7 +209,6 @@ function M.input(opts, on_confirm)
     })
 
     if opts.highlight then
-        local buf_get_lines = vim.api.nvim_buf_get_lines
         local buf_clear_namespace = vim.api.nvim_buf_clear_namespace
         local buf_set_extmark = vim.api.nvim_buf_set_extmark
         vim.api.nvim_create_autocmd({ 'TextChanged', 'TextChangedI' }, {
@@ -322,26 +326,15 @@ function M.input(opts, on_confirm)
         nested = true,
         once = true,
         callback = function()
-            vim.on_key(nil, fltuiinputns, {})
             on_confirm(nil)
         end,
     })
 
     if opts.default then
-        vim.api.nvim_create_autocmd('InsertEnter', {
-            group = ui.augid,
-            buffer = promptbuf,
-            once = true,
-            nested = true,
-            callback = function()
-                vim.schedule(function()
-                    vim.api.nvim_put({ opts.default }, '', false, true)
-                end)
-            end,
-        })
+        local repl = { opts.default }
+        vim.api.nvim_buf_set_text(promptbuf, 0, #opts.prompt, 0, -1, repl)
     end
-
-    vim.cmd.startinsert()
+    vim.cmd.startinsert({ bang = true })
 
     if opts.completion then
         local getcompletion = vim.fn.getcompletion
