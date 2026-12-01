@@ -157,9 +157,7 @@ function M.input(opts, on_confirm)
     vim.validate('on_confirm', on_confirm, 'callable')
     opts.prompt = opts.prompt or ''
 
-    local hstate = history.new_state(opts.scope or 'editor')
-    local hist = hist_move_maps(hstate, opts.prompt)
-
+    local hstate
     local promptwin
     local auwinenterid
     local promptbuf = ui.create_prompt_buf(
@@ -181,7 +179,11 @@ function M.input(opts, on_confirm)
             end)
         end
     )
+    vim.api.nvim_set_option_value('complete', '', { buf = promptbuf })
     local promptcells = vim.fn.strwidth(opts.prompt)
+
+    hstate = history.new_state(opts.scope or 'editor')
+    local hist = hist_move_maps(hstate, opts.prompt)
 
     vim.api.nvim_create_autocmd('TextChangedI', {
         group = ui.augid,
@@ -372,7 +374,7 @@ function M.input(opts, on_confirm)
                     if col <= #word and vim.startswith(word, opts.prompt) then
                         word = word:sub(#opts.prompt + 1)
                     end
-                    line = line:sub(#opts.prompt + 1, col)
+                    line = line:sub(#opts.prompt + 1)
                     col = col - #opts.prompt
                 end
                 local pat = sp.getpattern(word, line, col)

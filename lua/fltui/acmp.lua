@@ -112,13 +112,11 @@ local function cur_item(cul, row)
     end
 end
 
-local function replace(buf, item, row, col, setcursor)
+local function replace(buf, item, row, col)
     replacing = true
     buf_set_text(buf, row, word_start - 1, row, col, { item })
-    if setcursor then
-        internal_cursormove = true
-        win_set_cursor(0, { row + 1, word_start + strwidth(item) - 1 })
-    end
+    internal_cursormove = true
+    win_set_cursor(0, { row + 1, word_start + strwidth(item) - 1 })
 end
 
 local function preview(buf, cul, row, col)
@@ -128,9 +126,9 @@ local function preview(buf, cul, row, col)
     end
     previtem = item
     if item and is_cul() then
-        return replace(buf, item, row, col, true)
+        return replace(buf, item, row, col)
     else
-        return replace(buf, word, row, col, true)
+        return replace(buf, word, row, col)
     end
 end
 
@@ -525,7 +523,7 @@ function M.install(buf, completer, opts)
                 replacing = false
             elseif completing and not replacing then
                 local row = unpack(win_get_cursor(0)) - 1
-                local col = word_start + #cur_item(true) - 1
+                local col = word_start + #word - 1
                 internal_cursormove = true
                 buf_set_text(ev.buf, row, word_start - 1, row, col, {})
                 vim.schedule(close_float)
